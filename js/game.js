@@ -2521,9 +2521,77 @@ function showWorlds(w = S.worldSel) {
     globeReady = true;
     Globe.select(w, true);
   }
+  renderRail();
   selectWorld(w);
   renderGlobeHint();
   Globe.start();
+}
+// ---------- the world strip: a swipeable row of worlds above the globe ----------
+// Each tile shows a painted battlefield from that world. Tap one, or swipe and let go, to pick
+// it; the globe spins round to it and the card below changes with it.
+const railThumbs = new Map();
+let railQuiet = 0, railTimer = 0;
+function railThumb(w) {
+  if (railThumbs.has(w)) return railThumbs.get(w);
+  const L = getLevel(WORLD_START[w] + midLevel(w) - 1), M = buildLevel(L);
+  const cv = document.createElement('canvas'); cv.width = 320; cv.height = 192;
+  const c = cv.getContext('2d');
+  renderBackground(c, M, 320 / W);
+  c.setTransform(320 / W, 0, 0, 320 / W, 0, 0);
+  drawSafehouse(c, M.end.x, M.end.y, 0, 0, false, houseGap(M));
+  const light = TIME_LIGHT[L.look.time];
+  if (light && light.tint) { c.fillStyle = light.tint; c.fillRect(0, 0, W, H); }
+  railThumbs.set(w, cv);
+  return cv;
+}
+function renderRail() {
+  const rail = $('#world-rail');
+  rail.innerHTML = WORLDS.map((world, w) => {
+    const open = worldUnlocked(w), stars = worldStars(w), max = worldSize(w) * 3;
+    const owned = !world.expansion || PREMIUM.has(world.id) || devMode();
+    const tag = world.expansion ? 'Expansion' : `World ${w + 1}`;
+    return `<button class="rail-tile${open ? '' : ' locked'}" type="button" role="option" data-w="${w}" aria-selected="false" aria-label="${world.name}${open ? '' : ', locked'}">
+      <span class="rail-art"></span>
+      <span class="rail-text"><span class="rail-tag">${tag}</span><b>${world.short}</b><span class="rail-stars">${open ? `<i></i>${stars} / ${max}` : `${LOCK_SVG} ${owned ? 'Locked' : 'Not owned'}`}</span></span>
+    </button>`;
+  }).join('');
+  for (const b of rail.querySelectorAll('.rail-tile')) b.addEventListener('click', () => { const w = +b.dataset.w; if (w !== S.worldSel) Sound.play('click'); selectWorld(w); });
+  // paint the pictures one at a time so the screen opens straight away
+  const tiles = [...rail.querySelectorAll('.rail-art')];
+  const next = (i) => { if (i >= tiles.length || rail.hidden) return; tiles[i].append(railThumb(i)); setTimeout(() => next(i + 1), 0); };
+  setTimeout(() => next(0), 30);
+  if (!rail.dataset.wired) {
+    rail.dataset.wired = '1';
+    // when a swipe settles, the world nearest the middle is the one chosen
+    rail.addEventListener('scroll', () => {
+      if (performance.now() < railQuiet) return;
+      clearTimeout(railTimer);
+      railTimer = setTimeout(() => {
+        const mid = rail.scrollLeft + rail.clientWidth / 2;
+        let best = 0, bd = Infinity;
+        rail.querySelectorAll('.rail-tile').forEach((b, i) => { const d = Math.abs(b.offsetLeft + b.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = i; } });
+        if (best !== S.worldSel) selectWorld(best);
+      }, 140);
+    }, { passive: true });
+    rail.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      selectWorld((S.worldSel + (e.key === 'ArrowRight' ? 1 : WORLDS.length - 1)) % WORLDS.length);
+      const b = rail.querySelector(`[data-w="${S.worldSel}"]`); if (b) b.focus({ preventScroll: true });
+    });
+  }
+}
+// keep the strip on the chosen world: highlight it and glide it to the middle
+function syncRail(w) {
+  const rail = $('#world-rail');
+  if (!rail) return;
+  let tile = null;
+  rail.querySelectorAll('.rail-tile').forEach((b) => { const on = +b.dataset.w === w; b.classList.toggle('sel', on); b.setAttribute('aria-selected', String(on)); if (on) tile = b; });
+  if (!tile) return;
+  const left = tile.offsetLeft + tile.offsetWidth / 2 - rail.clientWidth / 2;
+  if (Math.abs(rail.scrollLeft - left) < 4) return;
+  railQuiet = performance.now() + 700;
+  rail.scrollTo({ left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 function renderGlobeHint() {
   const { found, total } = Globe.wonders();
@@ -2602,6 +2670,7 @@ function selectWorld(w) {
   chips.append(zombieChip(world.boss, ZOMBIES[world.boss].name));
   $('#w-prev').addEventListener('click', () => { Sound.play('click'); selectWorld((w + WORLDS.length - 1) % WORLDS.length); });
   $('#w-next').addEventListener('click', () => { Sound.play('click'); selectWorld((w + 1) % WORLDS.length); });
+  syncRail(w);
   if (buyIt) $('#w-buy').addEventListener('click', () => { Sound.play('click'); showStore('premium'); });
   else $('#w-go').addEventListener('click', () => { Sound.play('click'); storyThen(`w${w}-intro`, () => showLevels(w)); });
 }
