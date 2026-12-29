@@ -351,13 +351,8 @@ const Globe = (() => {
       c.save();
       c.globalAlpha = clamp((p.z - 0.08) * 4, 0, 1);
       c.translate(o.x, o.y); c.rotate(tilt); c.scale(1, 0.82 + 0.18 * p.z);
-      // a wonder with an expedition has a faint amber ring at its foot until its boss is beaten,
-      // then a gold trophy floats over it
+      // a gold trophy floats over a wonder whose expedition boss is beaten
       const beat = Globe.trophy && Globe.trophy(o.w.id);
-      if (!beat && Globe.beacon && Globe.beacon(o.w.id)) {
-        const k = 0.5 + Math.sin(t * 2.4 + o.w.lat) * 0.25;
-        c.strokeStyle = `rgba(240,180,70,${k})`; c.lineWidth = 1.2; c.beginPath(); c.ellipse(0, 0, size * 0.55, size * 0.2, 0, 0, TAU); c.stroke();
-      }
       WART.draw(c, o.w.kind, size, t, light);
       if (beat) trophy(c, 0, -size * 1.15 + Math.sin(t * 2 + o.w.lon) * size * 0.05, size * 0.42);
       c.restore();
@@ -513,7 +508,6 @@ const Globe = (() => {
     onFind: null,
     onWonder: null,
     trophy: null,
-    beacon: null,
     isFound: (id) => found.has(id),
     findAll() { for (const w of WONDERS) found.add(w.id); store.set(FOUND_KEY, JSON.stringify([...found])); },
     spots: () => (placed ? WONDERS.map((w) => ({ id: w.id, lat: w.lat, lon: w.lon, kind: w.kind })) : null),

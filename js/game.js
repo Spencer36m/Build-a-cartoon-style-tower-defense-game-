@@ -2516,7 +2516,6 @@ function showWorlds(w = S.worldSel) {
     Globe.onFind = () => { renderGlobeHint(); Sound.play('xp'); };
     Globe.onWonder = (w) => { if (EXPED.has(w.id)) selectExpedition(w.id); };
     Globe.trophy = (id) => EXPED.wonStars(id) > 0;
-    Globe.beacon = (id) => EXPED.has(id);
     Globe.init($('#globe'), (i) => { Sound.play('click'); selectWorld(i); });
     globeReady = true;
     Globe.select(w, true);
