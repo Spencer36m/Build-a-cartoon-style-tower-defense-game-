@@ -413,7 +413,6 @@ kbd {
 }
 .brand h1 .t-bash { color: var(--red); }
 .brand-kicker { margin: 0; font-family: var(--font-display); font-weight: 700; letter-spacing: 0.5em; text-transform: uppercase; color: var(--amber); font-size: 0.9rem; }
-.brand-sub { margin: 6px 0 0; color: var(--muted); font-size: 1rem; letter-spacing: 0.04em; }
 .menu-buttons { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .continue-box { display: flex; }
 .coin-chip {
